@@ -104,6 +104,59 @@ class ChatResponsesTest(unittest.TestCase):
             'plan', self.context, app, 'server-model', self.executor, call_back,
         ))
 
+    def test_chat_tool_schemas_set_strict_false_and_disallow_additional_properties(self):
+        config = SimpleNamespace(
+            DEFAULT_LIST_FILES_MAX_RECORDS=100,
+            READ_FILES_MAX_FILES=5,
+            AI_UTILS_TIER={},
+        )
+        tool_modules = {
+            'seafile_ai': SimpleNamespace(config=config),
+            'seafile_ai.config': config,
+            'seafile_ai.chat_manager.utils.callbacker': SimpleNamespace(ChatCallBacker=object),
+            'seafile_ai.repo_metadata.constants': SimpleNamespace(METADATA_TABLE=Mock()),
+            'seafile_ai.repo_metadata.metadata_server_api': SimpleNamespace(MetadataServerAPI=Mock()),
+            'seafile_ai.repo_metadata.utils': SimpleNamespace(
+                get_file_id_by_path=Mock(),
+                get_repo_info=Mock(),
+                is_repo_metadata_enabled=Mock(),
+                query_metadata_rows=Mock(),
+            ),
+            'seafile_ai.search.repo_file_search_adapter': SimpleNamespace(RepoFileSearchAdapter=Mock()),
+            'seafile_ai.search.seasearch_api': SimpleNamespace(SeaSearchAPI=Mock()),
+            'seafile_ai.search.summary_vector_search_adapter': SimpleNamespace(SummaryVectorSearchAdapter=Mock()),
+            'seafile_ai.utils': SimpleNamespace(FileSizeLimitExceeded=Exception, parse_file=Mock()),
+            'seafile_ai.utils.constants': SimpleNamespace(MODEL_REASONING_TIER=Mock()),
+            'seafile_ai.utils.llm_api': SimpleNamespace(get_completion_client_by_model_tier=Mock()),
+            'seafile_ai.utils.tools': self.tools,
+        }
+        file_tools = load_module('test_schema_file_tools', PROJECT_ROOT / 'seafile_ai/chat_manager/tools/file_tools.py', tool_modules)
+        search_tools = load_module('test_schema_search_tools', PROJECT_ROOT / 'seafile_ai/chat_manager/tools/search_tools.py', tool_modules)
+        content_generators = load_module(
+            'test_schema_content_generators',
+            PROJECT_ROOT / 'seafile_ai/chat_manager/tools/content_generators.py',
+            tool_modules,
+        )
+
+        tool_cases = (
+            (file_tools.ListFiles.tool, {}, {'unknown': True}),
+            (file_tools.ReadFiles.tool, {'file_paths': ['/plan.md']}, {'file_paths': ['/plan.md'], 'unknown': True}),
+            (search_tools.DocumentsSearch.tool, {'query': 'seafile'}, {'query': 'seafile', 'unknown': True}),
+            (
+                content_generators.MarkdownGenerator.tool,
+                {'file_name': 'plan.md', 'content': '# Plan'},
+                {'file_name': 'plan.md', 'content': '# Plan', 'unknown': True},
+            ),
+        )
+        for tool_def, valid_params, invalid_params in tool_cases:
+            with self.subTest(tool=tool_def['name']):
+                self.assertIs(tool_def['strict'], False)
+                self.assertIs(tool_def['parameters']['additionalProperties'], False)
+                self.executor.register(Mock(), tool_def)
+                self.executor.validate_arguments(tool_def['name'], valid_params)
+                with self.assertRaises(self.tools.InvalidToolArgumentsException):
+                    self.executor.validate_arguments(tool_def['name'], invalid_params)
+
     def test_model_arguments_cannot_supply_server_parameters(self):
         tool = Mock()
         self.executor.register(tool, {

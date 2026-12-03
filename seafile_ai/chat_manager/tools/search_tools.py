@@ -97,7 +97,9 @@ class DocumentsSearch(BasicTool):
                 },
             },
             'required': ['query'],
+            'additionalProperties': False,
         },
+        'strict': False,
     }
 
     MAX_SOURCES_COUNT = 10

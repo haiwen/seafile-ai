@@ -30,7 +30,9 @@ Seafile docker based installation consist of the following components (docker im
                 },
             },
             'required': ['file_name', 'content'],
+            'additionalProperties': False,
         },
+        'strict': False,
     }
 
     def execute(self, file_name, content):

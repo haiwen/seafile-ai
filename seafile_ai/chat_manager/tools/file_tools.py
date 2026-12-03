@@ -61,7 +61,9 @@ class ListFiles(BasicTool):
                     ),
                 },
             },
+            'additionalProperties': False,
         },
+        'strict': False,
     }
 
     def __init__(self):
@@ -192,7 +194,9 @@ class ReadFiles(BasicTool):
                 },
             },
             'required': ['file_paths'],
+            'additionalProperties': False,
         },
+        'strict': False,
     }
 
     def execute(self, file_paths, context, call_back):
